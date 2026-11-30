@@ -538,14 +538,21 @@ function showDock(inp) {
 function hideDock() { dockInput = null; $('#dock').style.display = 'none'; }
 function dockRefresh() {
   if (!dockInput) return; const f = dockInput.dataset.f, step = f === 'w' ? ui.stepW : ui.stepR;
-  $('#dock-label').textContent = f === 'w' ? 'Poids (kg)' : 'Répétitions';
+  $('#dock-label').textContent = f === 'w' ? ((parseNum(dockInput.value) ?? 0) < 0 ? 'Poids (kg) · assistance' : 'Poids (kg)') : 'Répétitions';
   $('#dock-val').textContent = dockInput.value || dockInput.placeholder || '0';
   $('#dock-chips').innerHTML = STEPS[f].map(s => `<button class="chip" type="button" data-act="dock-step" data-s="${s}" aria-pressed="${s === step}">${fmt(s)}</button>`).join('');
 }
 function dockBump(dir) {
   if (!dockInput) return; const f = dockInput.dataset.f, step = f === 'w' ? ui.stepW : ui.stepR;
   const cur = parseNum(dockInput.value) ?? parseNum(dockInput.placeholder) ?? 0;
-  dockInput.value = fmt(Math.max(0, +(cur + dir * step).toFixed(2))); dockInput.dispatchEvent(new Event('input', { bubbles: true }));
+  let next = +(cur + dir * step).toFixed(2);
+  if (f === 'r') next = Math.max(0, next);
+  else if (next < 0) {   /* poids négatif = assistance (élastique) : n'a de sens que si le poids du corps est compté */
+    const en = entryOf(dockInput), ex = en && exById(en.exercise_id);
+    if (!(ex && ex.bw > 0)) { toast('Pour un poids négatif (élastique), règle d\'abord le poids du corps de cet exercice dans Données.'); next = 0; }
+    else next = Math.max(-200, next);
+  }
+  dockInput.value = fmt(next); dockInput.dispatchEvent(new Event('input', { bubbles: true }));
 }
 $('#dock').addEventListener('pointerdown', e => e.preventDefault());
 if (window.visualViewport) { const upd = () => { const kb = Math.max(0, window.innerHeight - visualViewport.height - visualViewport.offsetTop); document.documentElement.style.setProperty('--kb', kb + 'px'); $('#dock').classList.toggle('kb', kb > 80); };
