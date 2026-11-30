@@ -517,9 +517,9 @@ function render() {
   $('#app').innerHTML = ui.tab === 'seance' ? viewSeance() : viewDonnees();
 }
 function setTab(t) {
-  /* Depuis Séance vers Progrès : on affiche par défaut les exercices de la séance en cours qui ont au moins une série validée (4 max). */
+  /* Depuis Séance vers Progrès : on affiche par défaut les exercices de la séance en cours qui ont des données à afficher (historique ou série validée ; 4 max). */
   const cur = curSession();
-  const ids = cur ? [...new Set(cur.entries.filter(e => e.sets.some(isDone)).map(e => e.exercise_id))].filter(id => exById(id)).slice(0, 4) : [];
+  const ids = cur ? [...new Set(cur.entries.map(e => e.exercise_id))].filter(id => exById(id) && getSeries(db, id, ui.metric).length).slice(0, 4) : [];
   if (t === 'progres' && ui.tab === 'seance' && ids.length) { ui.sel = ids; ui.point = null; ui.view = null; assignColors(); }
   ui.tab = t; ui.point = t === 'progres' ? ui.point : null; persistUi(); render(); window.scrollTo(0, 0);
 }
