@@ -208,3 +208,10 @@ svg.chart.freq{height:auto;touch-action:auto}
 .list li button .dot.off{border:1.5px solid var(--line)}
 .linkb{background:none;border:0;padding:6px 0 0;color:var(--ink2);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:32px}
 .chipb.add{font-size:18px}
+
+.effort{display:flex;align-items:center;gap:6px;margin-top:12px}
+.effort-t{flex:none;font-size:13px;font-weight:600;color:var(--ink3);margin-right:2px}
+.effort button{flex:1;min-width:0;min-height:52px;border:2px solid var(--line);background:var(--raise);border-radius:12px;padding:6px 0 4px;line-height:1.1}
+.effort .em{display:block;font-size:24px}
+.effort small{display:block;font-size:10px;color:var(--ink3);font-weight:600}
+.effort button[aria-pressed=true]{border-color:var(--ink);background:var(--surface)}

@@ -49,6 +49,8 @@ function dateLabel(str, long) {
 const dShort = str => new Date(str + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 const dFull = str => new Date(str + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const compactSet = s => `${s.w != null ? fmt(s.w) + '×' : ''}${fmt(s.r)}`;
+/** Effort ressenti sur un exercice : 5 smileys <-> RPE 6 à 10 (stocké en entry.rpe). */
+const EFFORT = [['😌', 'Facile', 6], ['🙂', 'Correct', 7], ['😤', 'Dur', 8], ['😫', 'Très dur', 9], ['🥵', 'Limite', 10]];
 const RPE = [['😫', 'À bout'], ['😕', 'Fatigué'], ['😐', 'Moyen'], ['🙂', 'Bien'], ['😄', 'Au top']];
 function lastUsed(exId) { let d = ''; for (const s of db.sessions) if (s.date > d && s.entries.some(e => e.exercise_id === exId)) d = s.date; return d; }
 const sortedExercises = () => [...db.exercises].sort((a, b) => lastUsed(b.id).localeCompare(lastUsed(a.id)) || a.name.localeCompare(b.name, 'fr'));
@@ -119,6 +121,7 @@ function entryCard(entry, s) {
       <button class="ico" type="button" data-act="ex-menu" aria-label="Options de ${esc(ex.name)}"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></button></header>
     <div class="sets">${rows}</div>
     <div class="card-foot"><button class="btn small" type="button" data-act="add-set">+ Série</button>${entry.sets.length > 1 ? '<button class="btn small" type="button" data-act="del-set">Retirer la dernière</button>' : ''}</div>
+    <div class="effort" role="group" aria-label="Effort ressenti sur ${esc(ex.name)}"><span class="effort-t">Effort</span>${EFFORT.map(f => `<button type="button" data-act="ex-rpe" data-v="${f[2]}" aria-pressed="${entry.rpe === f[2]}" aria-label="${f[1]}"><span class="em">${f[0]}</span><small>${f[1]}</small></button>`).join('')}</div>
   </section>`;
 }
 
@@ -351,6 +354,7 @@ function detailCard(list) {
     ${p.record ? '<span class="badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.5 7 .9-5.1 4.9 1.3 7L12 17.8 5.8 21.3l1.3-7L2 9.4l7-.9z"/></svg>Record</span>' : ''}</div>
     <p><strong>${esc(m.label)} : ${fmt(+p.v.toFixed(2))} ${m.unit}</strong>${p.extra ? `<br><small class="muted">dont ${fmt(+p.extra.toFixed(1))} kg de poids du corps</small>` : ''}</p>
     <ol>${doneSets(p.entry.sets).map(st => `<li>${st.w != null ? fmt(st.w) + ' kg × ' : ''}${fmt(st.r)}${st.w == null ? ' reps' : ''}${st.tempo ? ' · tempo ' + esc(st.tempo) : ''}${st.rest != null ? ' · repos ' + mmss(st.rest) : ''}</li>`).join('')}</ol>
+    ${(() => { const f = EFFORT.find(x => x[2] === p.entry.rpe); return f ? `<p class="muted">Effort ressenti : ${f[0]} ${f[1]}</p>` : ''; })()}
     ${s.notes ? `<p class="muted">« ${esc(s.notes)} »</p>` : ''}
     <div class="card-foot"><button class="btn small" type="button" data-act="edit-session">Modifier</button><button class="btn small danger" type="button" data-act="del-session">Supprimer</button></div></div>`;
 }
@@ -555,6 +559,7 @@ const actions = {
   'set-date': el => { const s = curSession(); if (s && el.value) { s.date = el.value; db.sessions.sort((a, b) => a.date.localeCompare(b.date)); save(); render(); } },
   redo: el => { const src = db.sessions.find(s => s.id === el.dataset.sid); if (!src) return; const s = startSession(); src.entries.forEach(e => s.entries.push(newEntry(e.exercise_id, s.id))); save(); render(); },
   chk: el => { const e = entryOf(el); if (e) toggleSet(e, +el.closest('.set').dataset.i); },
+  'ex-rpe': el => { const e = entryOf(el), v = +el.dataset.v; if (e) { e.rpe = e.rpe === v ? null : v; save(); render(); } },
   'add-set': el => { const e = entryOf(el); if (e) { e.sets.push({ w: null, r: null, tempo: '', rest: null, done: false }); save(); render(); } },
   'del-set': el => { const e = entryOf(el); if (e && e.sets.length > 1) { e.sets.pop(); save(); render(); } },
   'ex-menu': el => { const e = entryOf(el), ex = e && exById(e.exercise_id); if (!e) return;

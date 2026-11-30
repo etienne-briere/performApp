@@ -51,6 +51,7 @@
       rpe: (s.rpe >= 1 && s.rpe <= 5) ? Math.round(s.rpe) : null, notes: s.notes || '',
       entries: (s.entries || []).map(e => ({
         id: e.id || uid(), exercise_id: e.exercise_id, showTempo: !!e.showTempo,
+        rpe: (e.rpe >= 6 && e.rpe <= 10) ? Math.round(e.rpe) : null,
         sets: (e.sets || []).map(normalizeSet)
       })).filter(e => db.exercises.some(x => x.id === e.exercise_id))
     }));
@@ -161,7 +162,7 @@
       format: FORMAT, version: VERSION, exported_at: new Date().toISOString(),
       exercises: db.exercises,
       sessions: db.sessions.map(s => ({ id: s.id, date: s.date, rpe: s.rpe, notes: s.notes,
-        entries: s.entries.map(e => ({ id: e.id, exercise_id: e.exercise_id, showTempo: e.showTempo,
+        entries: s.entries.map(e => ({ id: e.id, exercise_id: e.exercise_id, showTempo: e.showTempo, rpe: e.rpe || null,
           sets: doneSets(e.sets).map(x => ({ w: x.w, r: x.r, tempo: x.tempo, rest: x.rest })) })).filter(e => e.sets.length) })).filter(s => s.entries.length),
       bodyweight: db.bodyweight
     };
@@ -194,7 +195,7 @@
       for (const e of s.entries) {
         const exId = map[e.exercise_id]; if (!exId) continue;
         if (l.entries.some(x => x.exercise_id === exId)) { stats.skipped++; continue; }
-        l.entries.push({ id: e.id, exercise_id: exId, showTempo: e.showTempo, sets: e.sets.map(x => ({ ...x })) });
+        l.entries.push({ id: e.id, exercise_id: exId, showTempo: e.showTempo, rpe: e.rpe || null, sets: e.sets.map(x => ({ ...x })) });
         added++; stats.newEntries++;
       }
       if (created) { if (added) stats.newSessions++; else target.sessions.pop(); }
