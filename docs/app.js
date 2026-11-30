@@ -100,6 +100,16 @@ function phFor(entry, i, prev) {
 
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
+/** Silhouette remplie de bas en haut selon la part du poids du corps comptée (bw 0..1). */
+function bwIcon(ex, uid) {
+  const p = Math.max(0, Math.min(1, ex.bw || 0)), pct = Math.round(p * 100), y = (22 - 20.6 * p).toFixed(2);
+  const body = 'M7 8h10a1.5 1.5 0 0 1 1.5 1.5V14h-2v8h-3.2v-6h-2.6v6H7.5v-8h-2V9.5A1.5 1.5 0 0 1 7 8z';
+  return `<button class="bwi" type="button" data-act="ex-bw" data-ex="${ex.id}" aria-label="Poids du corps compté à ${pct} % pour ${esc(ex.name)}. Modifier">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="bwc-${uid}"><rect x="0" y="${y}" width="24" height="24"/></clipPath></defs>
+      <g clip-path="url(#bwc-${uid})" fill="currentColor"><circle cx="12" cy="4.2" r="2.7"/><path d="${body}"/></g>
+      <g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="12" cy="4.2" r="2.7"/><path d="${body}"/></g></svg><span>${pct} %</span></button>`;
+}
+
 function entryCard(entry, s) {
   const ex = exById(entry.exercise_id); if (!ex) return '';
   const prev = getPrev(db, entry.exercise_id, s.id);
@@ -117,7 +127,7 @@ function entryCard(entry, s) {
     </div>`;
   }).join('');
   return `<section class="ex" data-eid="${entry.id}">
-    <header><div><h3>${esc(ex.name)}</h3><div class="last">${esc(last)}</div></div>
+    <header><div><div class="ex-t"><h3>${esc(ex.name)}</h3>${ex.bw > 0 ? bwIcon(ex, entry.id) : ''}</div><div class="last">${esc(last)}</div></div>
       <button class="ico" type="button" data-act="ex-menu" aria-label="Options de ${esc(ex.name)}"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></button></header>
     <div class="sets">${rows}</div>
     <div class="card-foot"><button class="btn small" type="button" data-act="add-set">+ Série</button>${entry.sets.length > 1 ? '<button class="btn small" type="button" data-act="del-set">Retirer la dernière</button>' : ''}</div>
@@ -530,7 +540,7 @@ function setTab(t) {
 
 /* ===================================================== CLAVIER +/- */
 let dockInput = null;
-const STEPS = { w: [0.5, 1, 2.5, 5], r: [1, 0.5] };
+const STEPS = { w: [0.5, 1, 2.5, 5, 10], r: [1, 0.5] };
 function showDock(inp) {
   const f = inp.dataset.f; if (f !== 'w' && f !== 'r') { hideDock(); return; }
   dockInput = inp; $('#dock').style.display = 'block'; dockRefresh();
@@ -570,7 +580,8 @@ const actions = {
   'add-set': el => { const e = entryOf(el); if (e) { e.sets.push({ w: null, r: null, tempo: '', rest: null, done: false }); save(); render(); } },
   'del-set': el => { const e = entryOf(el); if (e && e.sets.length > 1) { e.sets.pop(); save(); render(); } },
   'ex-menu': el => { const e = entryOf(el), ex = e && exById(e.exercise_id); if (!e) return;
-    openSheet(`<h2>${esc(ex.name)}</h2><div class="stack"><button class="btn wide" data-t>${e.showTempo ? 'Masquer le tempo' : 'Saisir le tempo'}</button><button class="btn wide danger" data-r>Retirer de la séance</button><button class="btn wide" data-c>Fermer</button></div>`, sh => {
+    openSheet(`<h2>${esc(ex.name)}</h2><div class="stack"><button class="btn wide" data-t>${e.showTempo ? 'Masquer le tempo' : 'Saisir le tempo'}</button><button class="btn wide" data-bw>Poids du corps${ex.bw > 0 ? ' (' + Math.round(ex.bw * 100) + ' %)' : ''}</button><button class="btn wide danger" data-r>Retirer de la séance</button><button class="btn wide" data-c>Fermer</button></div>`, sh => {
+      $('[data-bw]', sh).onclick = () => { closeSheet(); actions['ex-bw']({ dataset: { ex: ex.id } }); };
       $('[data-c]', sh).onclick = closeSheet; $('[data-t]', sh).onclick = () => { e.showTempo = !e.showTempo; save(); closeSheet(); render(); };
       $('[data-r]', sh).onclick = () => { const s = curSession(); s.entries = s.entries.filter(x => x !== e); save(); closeSheet(); render(); }; }); },
   finish: () => { const s = curSession(); if (!s) return; if (!s.entries.some(e => e.sets.some(isDone))) { confirmSheet('Séance vide', 'Aucune série n\'est validée. Abandonner cette séance ?', 'Abandonner', () => finishSession(s)); return; } finishSheet(s); },

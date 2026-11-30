@@ -215,3 +215,7 @@ svg.chart.freq{height:auto;touch-action:auto}
 .effort .em{display:block;font-size:24px}
 .effort small{display:block;font-size:10px;color:var(--ink3);font-weight:600}
 .effort button[aria-pressed=true]{border-color:var(--ink);background:var(--surface)}
+
+.ex-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bwi{display:inline-flex;align-items:center;gap:3px;min-height:36px;padding:0 8px 0 4px;border:0;background:none;color:var(--ink2);font-size:13px;font-weight:700}
+.bwi svg{width:22px;height:22px;flex:none}
