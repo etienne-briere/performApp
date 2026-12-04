@@ -219,3 +219,7 @@ svg.chart.freq{height:auto;touch-action:auto}
 .ex-t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .bwi{display:inline-flex;align-items:center;gap:3px;min-height:36px;padding:0 8px 0 4px;border:0;background:none;color:var(--ink2);font-size:13px;font-weight:700}
 .bwi svg{width:22px;height:22px;flex:none}
+
+.set.uni{grid-template-columns:26px 1fr 1fr 1fr 54px;gap:6px}
+.set.uni .extra{grid-column:2/5}
+.set.uni .fld .num{padding-left:2px;padding-right:2px;font-size:20px}

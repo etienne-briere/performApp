@@ -37,7 +37,9 @@
   }
 
   function normalizeSet(s) {
-    return { w: parseNum(s.w), r: parseNum(s.r), tempo: s.tempo ? String(s.tempo) : '',
+    const rg = parseNum(s.rg), rd = parseNum(s.rd);
+    const r = rg > 0 && rd > 0 ? +((rg + rd) / 2).toFixed(1) : parseNum(s.r);   /* unilatéral : r = moyenne des deux côtés */
+    return { w: parseNum(s.w), r, rg: rg > 0 ? rg : null, rd: rd > 0 ? rd : null, tempo: s.tempo ? String(s.tempo) : '',
              rest: parseNum(s.rest), done: s.done !== false };
   }
 
@@ -45,7 +47,7 @@
   function normalizeDb(d) {
     const db = emptyDb();
     d = d || {};
-    db.exercises = (d.exercises || []).filter(e => e && e.name).map(e => ({ id: e.id || uid(), name: String(e.name).trim(), type: e.type || '', bw: cleanBw(e.bw) }));
+    db.exercises = (d.exercises || []).filter(e => e && e.name).map(e => ({ id: e.id || uid(), name: String(e.name).trim(), type: e.type || '', bw: cleanBw(e.bw), uni: !!e.uni }));
     db.sessions = (d.sessions || []).filter(s => s && s.date).map(s => ({
       id: s.id || uid(), date: String(s.date).slice(0, 10),
       rpe: (s.rpe >= 1 && s.rpe <= 5) ? Math.round(s.rpe) : null, notes: s.notes || '',
@@ -74,12 +76,13 @@
   const metricOf = (sets, m, extra = 0) => { let S = doneSets(sets); if (extra) S = S.map(s => ({ ...s, w: (s.w || 0) + extra })); return S.length ? METRICS[m].fn(S) : null; };
 
   /** Points d'un exercice : une valeur par séance, triés par date. `record` marque chaque nouveau record. */
-  function getSeries(db, exId, metric) {
+  function getSeries(db, exId, metric, side) {
     const pts = [], ex = db.exercises.find(x => x.id === exId), coef = ex && ex.bw || 0;
     for (const s of db.sessions) for (const e of s.entries) {
       if (e.exercise_id !== exId) continue;
       const extra = coef ? bodyweightAt(db, s.date) * coef : 0;
-      const v = metricOf(e.sets, metric, extra);
+      const sets = side && side !== 'avg' && ex && ex.uni ? e.sets.map(s => ({ ...s, r: (side === 'g' ? s.rg : s.rd) ?? s.r })) : e.sets;   /* courbe d'un seul côté */
+      const v = metricOf(sets, metric, extra);
       if (v === null) continue;
       pts.push({ x: dayNum(s.date), date: s.date, v, extra, session: s, entry: e });
     }
@@ -163,7 +166,7 @@
       exercises: db.exercises,
       sessions: db.sessions.map(s => ({ id: s.id, date: s.date, rpe: s.rpe, notes: s.notes,
         entries: s.entries.map(e => ({ id: e.id, exercise_id: e.exercise_id, showTempo: e.showTempo, rpe: e.rpe || null,
-          sets: doneSets(e.sets).map(x => ({ w: x.w, r: x.r, tempo: x.tempo, rest: x.rest })) })).filter(e => e.sets.length) })).filter(s => s.entries.length),
+          sets: doneSets(e.sets).map(x => ({ w: x.w, r: x.r, ...(x.rg != null && x.rd != null ? { rg: x.rg, rd: x.rd } : {}), tempo: x.tempo, rest: x.rest })) })).filter(e => e.sets.length) })).filter(s => s.entries.length),
       bodyweight: db.bodyweight
     };
     return JSON.stringify(clean, null, 2);
@@ -184,7 +187,7 @@
     const map = {};
     for (const ex of inc.exercises) {
       let l = target.exercises.find(x => x.id === ex.id) || target.exercises.find(x => x.name.toLowerCase() === ex.name.toLowerCase());
-      if (!l) { target.exercises.push(l = { id: target.exercises.some(x => x.id === ex.id) ? uid() : ex.id, name: ex.name, type: ex.type, bw: ex.bw || 0 }); stats.newExercises++; }
+      if (!l) { target.exercises.push(l = { id: target.exercises.some(x => x.id === ex.id) ? uid() : ex.id, name: ex.name, type: ex.type, bw: ex.bw || 0, uni: !!ex.uni }); stats.newExercises++; }
       map[ex.id] = l.id;
     }
     for (const s of inc.sessions) {
