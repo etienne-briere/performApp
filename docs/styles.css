@@ -231,3 +231,15 @@ svg.chart.freq{height:auto;touch-action:auto}
 .restline.live .rl{background:var(--chalk);color:var(--on-chalk);border-color:var(--chalk)}
 .restline.live .rl svg{color:inherit}
 .restline.live.ready .rl{background:#1b8a35;border-color:#1b8a35;color:#fff}
+
+.wpreview{text-align:center;font-size:34px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin:4px 0 6px}
+.wheels{position:relative;display:flex;justify-content:center;gap:28px;height:220px}
+.wband{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--raise);border:1.5px solid var(--line);pointer-events:none}
+.wcol{position:relative;display:flex;align-items:center;gap:6px}
+.wheel{position:relative;height:220px;width:84px;overflow-y:scroll;scroll-snap-type:y mandatory;padding:88px 0;box-sizing:border-box;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);outline:none}
+.wheel::-webkit-scrollbar{display:none}
+.wheel:focus-visible{box-shadow:0 0 0 2px var(--ink);border-radius:12px}
+.wi{height:44px;line-height:44px;text-align:center;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink3);scroll-snap-align:center;scroll-snap-stop:always;cursor:pointer}
+.wi[aria-selected=true]{color:var(--ink);font-weight:800}
+.wunit{font-size:15px;font-weight:650;color:var(--ink2);position:relative;z-index:1}

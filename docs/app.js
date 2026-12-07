@@ -559,6 +559,24 @@ function setTab(t) {
   ui.tab = t; ui.point = t === 'progres' ? ui.point : null; persistUi(); render(); window.scrollTo(0, 0);
 }
 
+/* ===================================================== ROUES (sélecteur rotatif) */
+const WHEEL_H = 44;
+/** Colonne rotative 0..max (scroll-snap) ; la valeur se lit avec wheelValue(). */
+function wheelHtml(id, label, max, value, unit) {
+  const items = Array.from({ length: max + 1 }, (_, v) => `<div class="wi" role="option" data-v="${v}" aria-selected="${v === value}">${String(v).padStart(2, '0')}</div>`).join('');
+  return `<div class="wcol"><div class="wheel" id="${id}" tabindex="0" role="listbox" aria-label="${label}" data-max="${max}" data-init="${value}">${items}</div><span class="wunit">${unit}</span></div>`;
+}
+const wheelValue = w => Math.max(0, Math.min(+w.dataset.max, Math.round(w.scrollTop / WHEEL_H)));
+function wheelMount(w, onChange) {
+  const go = (v, smooth) => w.scrollTo({ top: v * WHEEL_H, behavior: smooth ? 'smooth' : 'auto' });
+  go(+w.dataset.init, false);
+  let raf = 0;
+  w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+    const v = wheelValue(w); w.querySelectorAll('.wi').forEach(x => x.setAttribute('aria-selected', String(+x.dataset.v === v))); onChange && onChange(); }); });
+  w.addEventListener('click', e => { const it = e.target.closest('.wi'); if (it) go(+it.dataset.v, true); });
+  w.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); go(Math.max(0, Math.min(+w.dataset.max, wheelValue(w) + (e.key === 'ArrowDown' ? 1 : -1))), true); } });
+}
+
 /* ===================================================== CLAVIER +/- */
 let dockInput = null;
 const STEPS = { w: [0.5, 1, 2.5, 5, 10], r: [1, 0.5] };
@@ -611,12 +629,12 @@ const actions = {
   finish: () => { const s = curSession(); if (!s) return; if (!s.entries.some(e => e.sets.some(isDone))) { confirmSheet('Séance vide', 'Aucune série n\'est validée. Abandonner cette séance ?', 'Abandonner', () => finishSession(s)); return; } finishSheet(s); },
   'edit-rest': el => { const e = entryOf(el), i = +el.closest('.set, .restline').dataset.i, st = e && e.sets[i]; if (!st) return;
     const cur = st.rest != null ? Math.round(st.rest) : 0;
-    openSheet(`<h2>Repos après la série ${i + 1}</h2><div class="rest-edit"><label class="fld"><input class="num" id="re-m" inputmode="numeric" autocomplete="off" aria-label="Minutes" value="${Math.floor(cur / 60)}"><small>min</small></label><label class="fld"><input class="num" id="re-s" inputmode="numeric" autocomplete="off" aria-label="Secondes" value="${cur % 60}"><small>sec</small></label></div><div class="stack" style="margin-top:14px"><button class="btn wide primary" data-ok>Enregistrer</button><button class="btn wide danger" data-del>Supprimer le repos</button><button class="btn wide" data-c>Annuler</button></div>`, sh => {
-      const m = $('#re-m', sh), sec = $('#re-s', sh);
+    openSheet(`<h2>Repos après la série ${i + 1}</h2><p class="wpreview" id="re-prev" aria-live="polite">${mmss(cur)}</p><div class="wheels"><div class="wband" aria-hidden="true"></div>${wheelHtml('re-m', 'Minutes', 59, Math.floor(cur / 60), 'min')}${wheelHtml('re-s', 'Secondes', 59, cur % 60, 'sec')}</div><div class="stack" style="margin-top:14px"><button class="btn wide primary" data-ok>Enregistrer</button><button class="btn wide danger" data-del>Supprimer le repos</button><button class="btn wide" data-c>Annuler</button></div>`, sh => {
+      const m = $('#re-m', sh), sec = $('#re-s', sh), tot = () => wheelValue(m) * 60 + wheelValue(sec);
+      const upd = () => { $('#re-prev', sh).textContent = mmss(tot()); };
+      wheelMount(m, upd); wheelMount(sec, upd);
       $('[data-c]', sh).onclick = closeSheet;
-      $('[data-ok]', sh).onclick = () => { const tot = parseInt(m.value || '0', 10) * 60 + parseInt(sec.value || '0', 10);
-        if (!Number.isFinite(tot) || tot < 0 || tot > 3599) { toast('Repos invalide.'); return; }
-        st.rest = tot; save(); closeSheet(); render(); };
+      $('[data-ok]', sh).onclick = () => { st.rest = tot(); save(); closeSheet(); render(); };
       $('[data-del]', sh).onclick = () => { st.rest = null; save(); closeSheet(); render(); }; }); },
   'rest-off': commitRest,
   'dock-minus': () => dockBump(-1), 'dock-plus': () => dockBump(1),
