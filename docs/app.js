@@ -27,8 +27,8 @@ function applyTheme() {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', isDark() ? '#12161A' : '#F1F4F7');
 }
 applyTheme();
-function save(immediate) {
-  db.meta.changes = (db.meta.changes || 0) + 1;
+function save(immediate, quiet) {
+  if (!quiet) db.meta.changes = (db.meta.changes || 0) + 1;   /* quiet : enregistrement sans compter une modification (export, remplacement) */
   const run = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); persistUi(); } catch (e) { toast('Enregistrement impossible : espace de stockage plein.'); } };
   clearTimeout(saveTimer);
   if (immediate) run(); else saveTimer = setTimeout(run, 300);
@@ -504,7 +504,7 @@ function viewDonnees() {
 async function exportFile(kind) {
   const text = kind === 'json' ? PA.toJSON(db) : PA.toCSV(db), name = `performapp-${todayStr()}.${kind}`;
   const file = new File([text], name, { type: kind === 'json' ? 'application/json' : 'text/csv' });
-  const mark = () => { if (kind === 'json') { db.meta.lastExport = new Date().toISOString(); db.meta.changes = 0; save(true); } render(); };
+  const mark = () => { if (kind === 'json') { db.meta.lastExport = new Date().toISOString(); db.meta.changes = 0; save(true, true); } render(); };
   if (window.claude && window.claude.use) {
     try {
       const dl = await window.claude.use('downloads');
@@ -529,7 +529,7 @@ function handleImport(text, filename) {
     <div class="stack"><button class="btn primary wide" data-merge ${merge.newEntries ? '' : 'disabled'}>Fusionner avec mes données</button><button class="btn danger wide" data-replace>Remplacer mes données</button><button class="btn wide" data-cancel>Annuler</button></div>`, el => {
     $('[data-cancel]', el).onclick = closeSheet;
     $('[data-merge]', el).onclick = () => { stash(); PA.mergeDb(db, inc, true); ui.currentId = null; save(true); closeSheet(); toast(`${merge.newSessions} séance${merge.newSessions > 1 ? 's' : ''} ajoutée${merge.newSessions > 1 ? 's' : ''}.`); ui.sel = []; ui.view = null; render(); };
-    $('[data-replace]', el).onclick = () => { stash(); const keep = db.settings; db = inc; db.settings = Object.assign({}, db.settings, keep); db.meta.changes = 0; ui.currentId = null; ui.sel = []; ui.view = null; save(true); closeSheet(); toast('Données remplacées.'); render(); };
+    $('[data-replace]', el).onclick = () => { stash(); const keep = db.settings; db = inc; db.settings = Object.assign({}, db.settings, keep); db.meta.changes = 0; ui.currentId = null; ui.sel = []; ui.view = null; save(true, true); closeSheet(); toast('Données remplacées.'); render(); };
   });
 }
 function stash() { try { localStorage.setItem(PREVKEY, JSON.stringify(db)); } catch (e) { /* ignore */ } }
