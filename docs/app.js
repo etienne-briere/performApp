@@ -113,6 +113,15 @@ function bwIcon(ex, uid) {
       <g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><circle cx="12" cy="4.2" r="2.7"/><path d="${body}"/></g></svg><span>${pct} %</span></button>`;
 }
 
+/** Ligne de repos entre la série i et la suivante : chrono en cours (si c'est elle) ou repos enregistré. Rien sous la dernière série. */
+function restLine(entry, st, i) {
+  if (i >= entry.sets.length - 1) return '';
+  const live = ui.rest && ui.rest.eid === entry.id && ui.rest.i === i && isDone(st);
+  if (live) return `<div class="restline live" data-i="${i}" role="timer" aria-label="Repos en cours"><span class="rl"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9.5v4.5l3 1.8M9.5 3h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b class="rl-t">${mmss((Date.now() - ui.rest.t0) / 1000)}</b></span></div>`;
+  if (st.rest == null || !isDone(st)) return '';
+  return `<div class="restline" data-i="${i}"><button class="rl" type="button" data-act="edit-rest" aria-label="Repos après la série ${i + 1} : ${mmss(st.rest)}. Modifier"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9.5v4.5l3 1.8M9.5 3h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><b>${mmss(st.rest)}</b></button></div>`;
+}
+
 function entryCard(entry, s) {
   const ex = exById(entry.exercise_id); if (!ex) return '';
   const prev = getPrev(db, entry.exercise_id, s.id);
@@ -127,10 +136,9 @@ function entryCard(entry, s) {
       <label class="fld"><span class="sr">Répétitions côté droit, série ${i + 1}</span><input class="num" inputmode="decimal" autocomplete="off" data-f="rd" value="${esc(fmt(st.rd))}" placeholder="${esc(fmt(ph.rd))}"><small>D</small></label>`
         : `<label class="fld"><span class="sr">Répétitions de la série ${i + 1}</span><input class="num" inputmode="decimal" autocomplete="off" data-f="r" value="${esc(fmt(st.r))}" placeholder="${esc(fmt(ph.r))}"><small>reps</small></label>`}
       <button class="chk" type="button" data-act="chk" aria-pressed="${done}" aria-label="${done ? 'Annuler' : 'Valider'} la série ${i + 1}">${CHECK}</button>
-      ${entry.showTempo || st.rest != null ? `<div class="extra">
-        ${entry.showTempo ? `<label class="fld"><span class="sr">Tempo</span><input class="num" autocomplete="off" data-f="tempo" value="${esc(st.tempo)}" placeholder="3-1-2"><small>tempo</small></label>` : ''}
-        ${st.rest != null ? `<button class="linkb" type="button" data-act="edit-rest" aria-label="Modifier le repos de la série ${i + 1}">repos ${mmss(st.rest)} ✎</button>` : ''}</div>` : ''}
-    </div>`;
+      ${entry.showTempo ? `<div class="extra">
+        ${entry.showTempo ? `<label class="fld"><span class="sr">Tempo</span><input class="num" autocomplete="off" data-f="tempo" value="${esc(st.tempo)}" placeholder="3-1-2"><small>tempo</small></label>` : ''}</div>` : ''}
+    </div>${restLine(entry, st, i)}`;
   }).join('');
   return `<section class="ex" data-eid="${entry.id}">
     <header><div><div class="ex-t"><h3>${esc(ex.name)}</h3>${ex.bw > 0 ? bwIcon(ex, entry.id) : ''}</div><div class="last">${esc(last)}</div></div>
@@ -211,9 +219,11 @@ function tickRest() {
   if (!ui.rest) return;
   const el = (Date.now() - ui.rest.t0) / 1000, target = db.settings.rest || 90;
   $('#rest .t').textContent = mmss(el); $('#rest .bar i').style.width = Math.min(100, el / target * 100) + '%';
-  $('#rest .lbl').textContent = el >= target ? 'Prêt' : 'Repos';
-  const r = Math.max(0, Math.min(1, (el / target - 0.5) / 0.5)), box = $('#rest .in');   /* 0 jusqu'à mi-repos, puis rouge progressif */
-  box.style.setProperty('--warn', Math.round(r * 100) + '%'); box.classList.toggle('late', r > (isDark() ? 0.8 : 0.45));
+  $('#rest .lbl').textContent = el >= target ? 'Prêt ✓' : 'Repos';
+  const ready = el >= target;   /* repos cible atteint : la barre et la ligne de repos passent au vert */
+  $('#rest .in').classList.toggle('ready', ready);
+  const rl = document.querySelector('.restline.live');
+  if (rl) { rl.classList.toggle('ready', ready); const t = rl.querySelector('.rl-t'); if (t) t.textContent = mmss(el); }
 }
 function stopRest() { ui.rest = null; clearInterval(restTimer); $('#rest').style.display = 'none'; }
 /** Bouton OK : le repos écoulé depuis la série validée est enregistré (sauf sous la dernière série de l'exercice) avant de masquer le chrono. */
@@ -599,7 +609,7 @@ const actions = {
       $('[data-c]', sh).onclick = closeSheet; $('[data-t]', sh).onclick = () => { e.showTempo = !e.showTempo; save(); closeSheet(); render(); };
       $('[data-r]', sh).onclick = () => { const s = curSession(); s.entries = s.entries.filter(x => x !== e); save(); closeSheet(); render(); }; }); },
   finish: () => { const s = curSession(); if (!s) return; if (!s.entries.some(e => e.sets.some(isDone))) { confirmSheet('Séance vide', 'Aucune série n\'est validée. Abandonner cette séance ?', 'Abandonner', () => finishSession(s)); return; } finishSheet(s); },
-  'edit-rest': el => { const e = entryOf(el), i = +el.closest('.set').dataset.i, st = e && e.sets[i]; if (!st) return;
+  'edit-rest': el => { const e = entryOf(el), i = +el.closest('.set, .restline').dataset.i, st = e && e.sets[i]; if (!st) return;
     const cur = st.rest != null ? Math.round(st.rest) : 0;
     openSheet(`<h2>Repos après la série ${i + 1}</h2><div class="rest-edit"><label class="fld"><input class="num" id="re-m" inputmode="numeric" autocomplete="off" aria-label="Minutes" value="${Math.floor(cur / 60)}"><small>min</small></label><label class="fld"><input class="num" id="re-s" inputmode="numeric" autocomplete="off" aria-label="Secondes" value="${cur % 60}"><small>sec</small></label></div><div class="stack" style="margin-top:14px"><button class="btn wide primary" data-ok>Enregistrer</button><button class="btn wide danger" data-del>Supprimer le repos</button><button class="btn wide" data-c>Annuler</button></div>`, sh => {
       const m = $('#re-m', sh), sec = $('#re-s', sh);

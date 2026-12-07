@@ -189,10 +189,10 @@ select.sel{height:44px;border-radius:12px;border:1.5px solid var(--line);backgro
 html,body{overflow-x:hidden}
 
 /* chrono de repos : la bande vire au rouge à l'approche de la fin */
-#rest .in{background:color-mix(in srgb,#c62828 var(--warn,0%),var(--chalk));transition:background-color .5s linear}
-#rest .in.late{color:#fff}
-#rest .in.late .bar{background:rgba(255,255,255,.3)}
-#rest .in.late .bar i{background:#fff}
+#rest .in{transition:background-color .4s}
+#rest .in.ready{background:#1b8a35;color:#fff}
+#rest .in.ready .bar{background:rgba(255,255,255,.3)}
+#rest .in.ready .bar i{background:#fff}
 
 .seg.theme{margin:6px 0 2px}
 
@@ -223,3 +223,11 @@ svg.chart.freq{height:auto;touch-action:auto}
 .set.uni{grid-template-columns:26px 1fr 1fr 1fr 54px;gap:6px}
 .set.uni .extra{grid-column:2/5}
 .set.uni .fld .num{padding-left:2px;padding-right:2px;font-size:20px}
+
+.restline{display:flex;justify-content:center;align-items:center;min-height:40px}
+.restline .rl{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:2px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--raise);color:var(--ink);font-size:17px}
+.restline .rl svg{width:18px;height:18px;flex:none;color:var(--ink2)}
+.restline .rl b{font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.restline.live .rl{background:var(--chalk);color:var(--on-chalk);border-color:var(--chalk)}
+.restline.live .rl svg{color:inherit}
+.restline.live.ready .rl{background:#1b8a35;border-color:#1b8a35;color:#fff}
